@@ -1,0 +1,5 @@
+.env
+private-data/
+node_modules/
+/.mcp.json
+

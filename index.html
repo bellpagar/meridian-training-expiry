@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f5f3ed" />
+    <meta name="description" content="A considered workspace for aviation training records and expiry dates." />
+    <title>Meridian — training records</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <main class="welcome-screen" id="welcome-screen">
+        <header class="landing-nav">
+          <a class="brand" href="#home" aria-label="Meridian home"><span class="brand-mark">M</span><span>MERIDIAN</span></a>
+          <span class="nav-caption">AVIATION TRAINING RECORDS</span>
+          <button class="text-link" id="open-login">Workspace sign in <span aria-hidden="true">↗</span></button>
+        </header>
+        <section class="hero">
+          <div class="hero-copy">
+            <div class="eyebrow"><span class="eyebrow-line"></span> A CLEARER VIEW OF READINESS</div>
+            <h1>Every detail,<br /><em>in good order.</em></h1>
+            <p class="hero-description">A calm, considered place to keep aviation training records current. Turn course certificates into a clear expiry table in a few moments.</p>
+            <button class="button button-dark button-large" id="enter-workspace">Enter your workspace <span aria-hidden="true">↗</span></button>
+            <div class="hero-footnote"><span class="secure-dot"></span> PRIVATE TEAM WORKSPACE <span class="footnote-divider">·</span> UP TO 4 MEMBERS</div>
+          </div>
+          <div class="hero-art" aria-label="Training record preview">
+            <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+            <div class="art-serial">RECORD / 0148</div>
+            <article class="preview-card">
+              <div class="preview-card-head"><div class="preview-symbol">✳</div><span>TRAINING RECORD</span><span class="preview-status"><i></i> IN DATE</span></div>
+              <div class="preview-rule"></div>
+              <div class="preview-label">COURSE</div><div class="preview-course">Human Factors<br />Module 9</div>
+              <div class="preview-rule preview-rule-short"></div>
+              <div class="preview-bottom"><div><div class="preview-label">VALID UNTIL</div><div class="preview-date">08 <small>SEP</small> 2027</div></div><div class="preview-stamp">M<br /><span>VERIFIED</span></div></div>
+              <div class="preview-code">────────────────────────────────────────</div>
+            </article>
+            <div class="art-note note-top"><span class="note-spark">✳</span><span>RECORDS, REFINED</span></div>
+            <div class="art-note note-bottom"><span class="note-count">22</span><span>COURSES<br />TRACKED</span></div>
+            <div class="art-vertical">KEEP READINESS CLOSE</div>
+          </div>
+        </section>
+        <footer class="landing-footer"><span>MADE FOR THE DETAILS THAT MATTER</span><span>TRAINING · COMPLIANCE · CLARITY</span></footer>
+      </main>
+
+      <section class="auth-screen hidden" id="auth-screen">
+        <button class="back-link" id="back-to-welcome">← Back to introduction</button>
+        <div class="auth-wrap">
+          <a class="brand auth-brand" href="#home"><span class="brand-mark">M</span><span>MERIDIAN</span></a>
+          <div class="auth-heading"><div class="eyebrow">YOUR TEAM'S PRIVATE SPACE</div><h2 id="auth-title">Welcome back.</h2><p id="auth-subtitle">Sign in to pick up where your records left off.</p></div>
+          <form id="auth-form" class="auth-form">
+            <label class="field hidden" id="name-field">Your name<input id="auth-name" name="name" autocomplete="name" maxlength="80" /></label>
+            <label class="field">Email address<input id="auth-email" name="email" type="email" autocomplete="username" placeholder="you@company.com" required /></label>
+            <label class="field">Password<input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="12" required /><span class="field-hint" id="password-hint">Use your team password.</span></label>
+            <label class="field hidden" id="invite-field">Team invite code<input id="auth-invite" name="invite" autocomplete="off" /></label>
+            <p class="auth-error hidden" id="auth-error" role="alert"></p>
+            <button class="button button-dark auth-submit" id="auth-submit" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+          </form>
+          <div class="auth-switch" id="auth-switch">Joining the team? <button type="button" id="toggle-register">Create an account</button></div>
+          <p class="auth-privacy"><span class="lock-icon">◈</span> Photos are read in your browser. Only the resulting table is saved to the private team workspace.</p>
+          <div class="seat-note"><span class="seat-dots"><i></i><i></i><i></i><i></i></span> FOUR PRIVATE TEAM SEATS</div>
+        </div>
+      </section>
+
+      <section class="workspace hidden" id="workspace-screen">
+        <aside class="sidebar">
+          <a class="brand sidebar-brand" href="#workspace"><span class="brand-mark">M</span><span>MERIDIAN</span></a>
+          <div class="sidebar-label">WORKSPACE</div>
+          <nav class="side-nav" aria-label="Workspace navigation">
+            <button class="side-link active" data-page="overview"><span class="nav-icon">◫</span> Overview</button>
+            <button class="side-link" data-page="history"><span class="nav-icon">◷</span> Saved tables <span class="nav-count" id="history-count">0</span></button>
+          </nav>
+          <div class="sidebar-bottom"><div class="sidebar-secure"><span class="secure-dot"></span><div><strong>Private workspace</strong><small>Up to four team members</small></div></div><div class="user-chip"><span class="user-avatar" id="user-avatar">M</span><div class="user-details"><strong id="user-name">Team member</strong><small id="user-email"></small></div><button class="signout-button" id="sign-out" title="Sign out" aria-label="Sign out">↗</button></div></div>
+        </aside>
+        <main class="workspace-main">
+          <header class="workspace-header"><div><div class="header-kicker" id="page-kicker">YOUR TRAINING OVERVIEW</div><h2 id="page-title">Good to see you.</h2></div><button class="button button-dark header-action" id="header-upload"><span>＋</span> New table</button></header>
+          <section class="page-view" id="overview-page">
+            <div class="overview-intro"><div><h3>Training at a glance</h3><p>Stay ahead of expiry dates, one clear record at a time.</p></div><div class="overview-date" id="today-label"></div></div>
+            <div class="stat-grid"><article class="stat-card"><div class="stat-label">SAVED TABLES</div><div class="stat-value" id="stat-tables">0</div><div class="stat-caption">Your training records</div><span class="stat-ornament">◫</span></article><article class="stat-card"><div class="stat-label">COURSES TRACKED</div><div class="stat-value" id="stat-courses">0<span>/22</span></div><div class="stat-caption">With an expiry date</div><span class="stat-ornament">✳</span></article><article class="stat-card stat-card-accent"><div class="stat-label">NEEDS ATTENTION</div><div class="stat-value" id="stat-attention">0</div><div class="stat-caption">Expired or due within 60 days</div><span class="stat-ornament">↗</span></article></div>
+            <div class="section-heading"><div><div class="eyebrow">LATEST RECORD</div><h3>Recent training table</h3></div><button class="inline-link" data-page="history">View saved tables <span>↗</span></button></div>
+            <div id="recent-table-host"></div>
+          </section>
+          <section class="page-view hidden" id="history-page">
+            <div class="overview-intro"><div><h3>Your saved tables</h3><p>Each table stays private to your account.</p></div></div><div class="history-list" id="history-list"></div>
+          </section>
+          <section class="page-view hidden" id="upload-page">
+            <div class="flow-heading"><button class="back-link back-inline" id="back-to-overview">← Overview</button><div class="eyebrow">CREATE A TRAINING TABLE</div><h3>Bring your records together.</h3><p>Upload one or more clear photos. Meridian will find the course names and expiry dates for you to review.</p></div>
+            <div class="upload-layout"><div class="upload-main"><label class="dropzone" id="dropzone"><input type="file" id="photo-input" accept="image/png,image/jpeg,image/webp" multiple /><span class="upload-icon">↥</span><strong>Drop certificate photos here</strong><span class="drop-subtitle">or <u>browse files</u> · PNG, JPG or WEBP · multiple files welcome</span></label><div id="file-list" class="file-list"></div><button class="button button-dark create-table-button" id="create-table" disabled>Read photos and build table <span>↗</span></button><p class="upload-assurance"><span>◈</span> Photos stay on this device and are never uploaded to the workspace.</p></div><aside class="upload-aside"><div class="aside-number">01 / 02</div><h4>What we'll look for</h4><p>Course names are matched against your 22 aviation training categories, including common abbreviations and variations.</p><div class="aside-rule"></div><div class="aside-number">02 / 02</div><h4>A careful second look</h4><p>Dates that are missing, unclear or appear more than once are called out so you can verify them before sharing.</p></aside></div>
+          </section>
+          <section class="page-view hidden" id="table-page">
+            <div class="table-toolbar"><div><button class="back-link back-inline" id="table-back">← Back to overview</button><div class="eyebrow">TRAINING RECORD</div><h3 id="table-heading">Expiry overview</h3><p class="table-meta" id="table-meta"></p></div><div class="table-actions"><button class="button button-light" id="edit-table">Edit dates</button><button class="button button-light hidden" id="cancel-edit">Cancel</button><button class="button button-dark" id="save-edit" disabled>Save changes</button><button class="button button-export" id="export-table">↓ Export Excel</button></div></div>
+            <div class="record-summary" id="record-summary"></div><div class="table-card"><div class="table-card-top"><div><span class="eyebrow">COURSE REGISTER</span><span class="table-count" id="table-count"></span></div><span class="table-top-note"><i></i> PRIVATE RECORD</span></div><div class="responsive-table"><table><thead><tr><th>COURSE</th><th>EXPIRY DATE</th><th>STATUS</th></tr></thead><tbody id="course-rows"></tbody></table></div></div>
+            <section class="review-notes hidden" id="review-notes"><div class="notes-icon">✳</div><div><div class="eyebrow">PLEASE REVIEW</div><h4>One or two details need your eye.</h4><ul id="warning-list"></ul></div></section>
+            <div class="table-footnote"><span>Dates are extracted from your images and should be checked against the original certificates.</span><span>MERIDIAN · TRAINING RECORDS</span></div>
+          </section>
+        </main>
+      </section>
+    </div>
+
+    <div class="loading-overlay hidden" id="loading-overlay" aria-live="polite" aria-busy="true"><div class="loading-card"><div class="loading-animation"><span></span><span></span><span></span><span></span></div><div class="eyebrow">MERIDIAN RECORDS</div><h3 id="loading-title">Reading your records.</h3><p id="loading-message">Preparing your images for careful review…</p><div class="loading-progress"><span id="loading-progress"></span></div><div class="loading-file" id="loading-file"></div></div></div>
+    <div class="toast hidden" id="toast" role="status"></div>
+  </body>
+</html>
+

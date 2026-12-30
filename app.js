@@ -54,9 +54,9 @@ async function api(path, options = {}) {
   }
   if (path === "/api/register") {
     const input = JSON.parse(options.body || "{}");
-    const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.name, team_invite_code: input.inviteCode }, emailRedirectTo: window.location.href.split("#")[0] } });
+    const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.name }, emailRedirectTo: window.location.href.split("#")[0] } });
     if (error) {
-      if (/database error saving new user/i.test(error.message)) throw new Error("The invite code was not accepted or all four seats are in use. Check the code with your workspace owner.");
+      if (/database error saving new user/i.test(error.message)) throw new Error("Signup could not complete. The four account seats may be full; ask the workspace owner to check Supabase Auth logs.");
       throw error;
     }
     return data.session ? { user: { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name || data.user.email } } : { user: null, needsEmailVerification: true };
@@ -104,9 +104,7 @@ function setAuthMode(register) {
   $("#auth-title").textContent = register ? "Make it yours." : "Welcome back.";
   $("#auth-subtitle").textContent = register ? "Create one of the four private seats for your team." : "Sign in to pick up where your records left off.";
   $("#name-field").classList.toggle("hidden", !register);
-  $("#invite-field").classList.toggle("hidden", !register);
   $("#auth-name").required = register;
-  $("#auth-invite").required = register;
   $("#auth-password").autocomplete = register ? "new-password" : "current-password";
   $("#password-hint").textContent = register ? "At least 12 characters. Choose a unique password." : "Use your team password.";
   $("#auth-submit").innerHTML = register ? 'Create private account <span aria-hidden="true">↗</span>' : 'Sign in <span aria-hidden="true">↗</span>';
@@ -125,10 +123,10 @@ $("#auth-form").addEventListener("submit", async event => {
   try {
     const payload = { email: $("#auth-email").value.trim(), password: $("#auth-password").value };
     const result = state.register
-      ? await api("/api/register", { method: "POST", body: JSON.stringify({ ...payload, name: $("#auth-name").value.trim(), inviteCode: $("#auth-invite").value.trim() }) })
+      ? await api("/api/register", { method: "POST", body: JSON.stringify({ ...payload, name: $("#auth-name").value.trim() }) })
       : await api("/api/login", { method: "POST", body: JSON.stringify(payload) });
     if (result.needsEmailVerification) {
-      error.textContent = "Your account has been created. Confirm the email from Supabase, then return here to sign in. Check with your workspace owner if the invite code or team seats need attention.";
+      error.textContent = "Your account has been created. Confirm the email from Supabase, then return here to sign in. Pending confirmations count toward the four account limit.";
       error.classList.remove("hidden");
       return;
     }

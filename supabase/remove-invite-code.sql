@@ -1,58 +1,62 @@
 -- Apply this in the Supabase SQL Editor to switch an existing Meridian project
--- from invite-code signup to a four-account cap.
+-- to name-only access for the four allowed names.
 
-create schema if not exists private;
+alter table public.training_records
+  add column if not exists owner_name text;
+alter table public.training_records alter column user_id drop not null;
+alter table public.training_records alter column user_id drop default;
 
-create table if not exists private.meridian_team_seats (
-  seat_no smallint primary key check (seat_no between 1 and 4),
-  user_id uuid unique references auth.users (id) on delete set null,
-  claimed_at timestamptz
-);
+update public.training_records as records
+set owner_name = case lower(pg_catalog.btrim(users.raw_user_meta_data ->> 'full_name'))
+  when 'bill' then 'Bill'
+  when 'aidan' then 'Aidan'
+  when 'adriana' then 'Adriana'
+  when 'mr. faizal' then 'Mr. Faizal'
+  else records.owner_name
+end
+from auth.users as users
+where records.user_id = users.id and records.owner_name is null;
 
-insert into private.meridian_team_seats (seat_no)
-select series.seat_no::smallint from generate_series(1, 4) as series(seat_no)
-on conflict (seat_no) do nothing;
+alter table public.training_records
+  drop constraint if exists training_records_owner_name_check;
+alter table public.training_records
+  add constraint training_records_owner_name_check
+  check (owner_name is null or owner_name in ('Bill', 'Aidan', 'Adriana', 'Mr. Faizal'));
 
-alter table private.meridian_team_seats enable row level security;
-revoke all on schema private from public, anon, authenticated, service_role;
-revoke all on table private.meridian_team_seats from public, anon, authenticated, service_role;
+create index if not exists training_records_owner_created_idx
+  on public.training_records (owner_name, created_at desc);
 
-create or replace function private.meridian_check_signup()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  free_seat smallint;
-begin
-  select seats.seat_no
-    into free_seat
-    from private.meridian_team_seats as seats
-    where seats.user_id is null
-    order by seats.seat_no
-    limit 1
-    for update skip locked;
+alter table public.training_records enable row level security;
+revoke all on table public.training_records from public, anon, authenticated;
+grant select, insert, update, delete on table public.training_records to anon, authenticated;
 
-  if free_seat is null then
-    raise exception 'MERIDIAN_TEAM_FULL';
-  end if;
+drop policy if exists "Members read their own training records" on public.training_records;
+drop policy if exists "Members create their own training records" on public.training_records;
+drop policy if exists "Members update their own training records" on public.training_records;
+drop policy if exists "Members delete their own training records" on public.training_records;
+drop policy if exists "Allowed names read training records" on public.training_records;
+drop policy if exists "Allowed names create training records" on public.training_records;
+drop policy if exists "Allowed names update training records" on public.training_records;
+drop policy if exists "Allowed names delete training records" on public.training_records;
 
-  update private.meridian_team_seats
-    set user_id = new.id, claimed_at = pg_catalog.now()
-    where seat_no = free_seat;
+create policy "Allowed names read training records"
+  on public.training_records for select to anon, authenticated
+  using (owner_name in ('Bill', 'Aidan', 'Adriana', 'Mr. Faizal'));
+create policy "Allowed names create training records"
+  on public.training_records for insert to anon, authenticated
+  with check (owner_name in ('Bill', 'Aidan', 'Adriana', 'Mr. Faizal'));
+create policy "Allowed names update training records"
+  on public.training_records for update to anon, authenticated
+  using (owner_name in ('Bill', 'Aidan', 'Adriana', 'Mr. Faizal'))
+  with check (owner_name in ('Bill', 'Aidan', 'Adriana', 'Mr. Faizal'));
+create policy "Allowed names delete training records"
+  on public.training_records for delete to anon, authenticated
+  using (owner_name in ('Bill', 'Aidan', 'Adriana', 'Mr. Faizal'));
 
-  return new;
-end;
-$$;
-
-revoke all on function private.meridian_check_signup() from public, anon, authenticated, service_role;
 drop trigger if exists meridian_limit_and_invite_signup on auth.users;
 drop trigger if exists meridian_limit_signup on auth.users;
-create trigger meridian_limit_signup
-  before insert on auth.users
-  for each row execute function private.meridian_check_signup();
-
+drop function if exists private.meridian_check_signup();
+drop table if exists private.meridian_team_seats;
 drop table if exists private.meridian_signup_settings;
 drop table if exists public.meridian_signup_settings;
 

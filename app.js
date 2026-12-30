@@ -136,7 +136,7 @@ $("#auth-form").addEventListener("submit", async event => {
     await loadRecords();
     showWorkspace();
   } catch (err) {
-    error.textContent = err.message.includes("Failed to fetch") ? "The private workspace server is not running yet. Start it with npm start, then try again." : err.message;
+    error.textContent = err.message.includes("Failed to fetch") ? "Could not reach Supabase. Check your internet connection and try again. If it continues, ask the workspace owner to check the Supabase project status." : err.message;
     error.classList.remove("hidden");
   } finally {
     button.disabled = false;

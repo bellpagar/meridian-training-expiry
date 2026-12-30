@@ -381,8 +381,8 @@ function selectDateForHit(hit, dateCandidates) {
 
 async function getOCRWorker(progress) {
   if (!window.__meridianWorkerPromise) window.__meridianWorkerPromise = (async () => {
-    const module = await import("https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.esm.min.js");
-    return module.createWorker("eng", 1, { logger: message => progress(message) });
+    const module = await import("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.esm.min.js");
+    const createWorker = module.createWorker || module.default?.createWorker;\n    if (typeof createWorker !== "function") throw new Error("Photo reading could not load the OCR engine. Reload the page and try again.");\n    return createWorker("eng", 1, { logger: message => progress(message) });
   })();
   return window.__meridianWorkerPromise;
 }

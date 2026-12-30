@@ -89,7 +89,7 @@ $("#auth-form").addEventListener("submit", async event => {
   const button = $("#auth-submit"); const error = $("#auth-error");
   const name = matchTeamName($("#auth-name").value);
   error.classList.add("hidden");
-  if (!name) { error.textContent = "Enter Bill, Aidan, Adriana, or Mr. Faizal."; error.classList.remove("hidden"); return; }
+  if (!name) { error.textContent = "Name not recognized. Check the spelling and try again."; error.classList.remove("hidden"); return; }
   button.disabled = true; button.textContent = "Opening your records…";
   try {
     state.user = { id: name.toLocaleLowerCase(), name };

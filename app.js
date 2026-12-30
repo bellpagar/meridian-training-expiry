@@ -23,7 +23,13 @@ const COURSES = [
   { name: "Safety Awareness", aliases: ["Safety Awareness", "Aviation Safety Awareness", "Safety Awareness Training"] },
 ];
 
-const state = { user: null, records: [], page: "overview", currentRecord: null, editing: false, editBaseline: null, files: [], register: false, toastTimer: null };
+const TEAM_NAMES = ["Bill", "Aidan", "Adriana", "Mr. Faizal"];
+function matchTeamName(value) {
+  const key = String(value || "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+  return TEAM_NAMES.find(name => name.toLocaleLowerCase() === key) || null;
+}
+
+const state = { user: null, records: [], page: "overview", currentRecord: null, editing: false, editBaseline: null, files: [], toastTimer: null };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const screens = { welcome: $("#welcome-screen"), auth: $("#auth-screen"), workspace: $("#workspace-screen") };
@@ -36,60 +42,35 @@ function showScreen(name) {
 function getSupabase() {
   if (supabaseClient) return supabaseClient;
   const config = window.MERIDIAN_CONFIG || {};
-  if (!config.url || !config.publishableKey) throw new Error("Supabase is not connected yet. Add the project URL and publishable key to the GitHub repository variables, then redeploy.");
+  if (!config.url || !config.publishableKey) throw new Error("Supabase connection settings are missing. Check config.js and reload the page.");
   if (!window.supabase?.createClient) throw new Error("The Supabase client could not load. Check the internet connection and reload the page.");
-  supabaseClient = window.supabase.createClient(config.url, config.publishableKey, { auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true } });
+  supabaseClient = window.supabase.createClient(config.url, config.publishableKey, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } });
   return supabaseClient;
 }
 
 async function api(path, options = {}) {
   const client = getSupabase();
   const method = options.method || "GET";
-  if (path === "/api/session") {
-    const { data: sessionData } = await client.auth.getSession();
-    if (!sessionData.session) return { user: null };
-    const { data, error } = await client.auth.getUser();
-    if (error) throw error;
-    return { user: data.user ? { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name || data.user.email } : null };
-  }
-  if (path === "/api/register") {
-    const input = JSON.parse(options.body || "{}");
-    const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.name }, emailRedirectTo: window.location.href.split("#")[0] } });
-    if (error) {
-      if (/database error saving new user/i.test(error.message)) throw new Error("Signup could not complete. The four account seats may be full; ask the workspace owner to check Supabase Auth logs.");
-      throw error;
-    }
-    return data.session ? { user: { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name || data.user.email } } : { user: null, needsEmailVerification: true };
-  }
-  if (path === "/api/login") {
-    const input = JSON.parse(options.body || "{}");
-    const { data, error } = await client.auth.signInWithPassword({ email: input.email, password: input.password });
-    if (error) throw error;
-    return { user: { id: data.user.id, email: data.user.email, name: data.user.user_metadata?.full_name || data.user.email } };
-  }
-  if (path === "/api/logout") {
-    const { error } = await client.auth.signOut(); if (error) throw error; return { ok: true };
-  }
   if (path === "/api/records" && method === "GET") {
-    const { data, error } = await client.from("training_records").select("id,title,source_files,rows,warnings,created_at").order("created_at", { ascending: false });
+    const { data, error } = await client.from("training_records").select("id,title,source_files,rows,warnings,created_at").eq("owner_name", state.user.name).order("created_at", { ascending: false });
     if (error) throw error;
     return { records: data.map(fromDatabaseRecord) };
   }
   if (path === "/api/records" && method === "POST") {
     const input = JSON.parse(options.body || "{}");
-    const { data, error } = await client.from("training_records").insert({ user_id: state.user.id, title: input.title, source_files: input.sourceFiles, rows: input.rows, warnings: input.warnings }).select("id,title,source_files,rows,warnings,created_at").single();
+    const { data, error } = await client.from("training_records").insert({ owner_name: state.user.name, title: input.title, source_files: input.sourceFiles, rows: input.rows, warnings: input.warnings }).select("id,title,source_files,rows,warnings,created_at").single();
     if (error) throw error;
     return { record: fromDatabaseRecord(data) };
   }
   const match = path.match(/^\/api\/records\/([^/]+)$/);
   if (match && method === "PUT") {
     const input = JSON.parse(options.body || "{}");
-    const { data, error } = await client.from("training_records").update({ title: input.title, rows: input.rows, warnings: input.warnings }).eq("id", decodeURIComponent(match[1])).eq("user_id", state.user.id).select("id,title,source_files,rows,warnings,created_at").single();
+    const { data, error } = await client.from("training_records").update({ title: input.title, rows: input.rows, warnings: input.warnings }).eq("id", decodeURIComponent(match[1])).eq("owner_name", state.user.name).select("id,title,source_files,rows,warnings,created_at").single();
     if (error) throw error;
     return { record: fromDatabaseRecord(data) };
   }
   if (match && method === "DELETE") {
-    const { error } = await client.from("training_records").delete().eq("id", decodeURIComponent(match[1])).eq("user_id", state.user.id);
+    const { error } = await client.from("training_records").delete().eq("id", decodeURIComponent(match[1])).eq("owner_name", state.user.name);
     if (error) throw error; return { ok: true };
   }
   throw new Error("That Supabase operation is not available.");
@@ -99,46 +80,28 @@ function fromDatabaseRecord(record) {
   return { id: record.id, title: record.title, sourceFiles: record.source_files || [], rows: record.rows || [], warnings: record.warnings || [], createdAt: record.created_at };
 }
 
-function setAuthMode(register) {
-  state.register = register;
-  $("#auth-title").textContent = register ? "Make it yours." : "Welcome back.";
-  $("#auth-subtitle").textContent = register ? "Create one of the four private seats for your team." : "Sign in to pick up where your records left off.";
-  $("#name-field").classList.toggle("hidden", !register);
-  $("#auth-name").required = register;
-  $("#auth-password").autocomplete = register ? "new-password" : "current-password";
-  $("#password-hint").textContent = register ? "At least 12 characters. Choose a unique password." : "Use your team password.";
-  $("#auth-submit").innerHTML = register ? 'Create private account <span aria-hidden="true">↗</span>' : 'Sign in <span aria-hidden="true">↗</span>';
-  $("#auth-switch").innerHTML = register ? 'Already have an account? <button type="button" id="toggle-register">Sign in</button>' : 'Joining the team? <button type="button" id="toggle-register">Create an account</button>';
-  $("#toggle-register").addEventListener("click", () => { setAuthMode(!state.register); $("#auth-error").classList.add("hidden"); });
-}
-
-function enterAuth() { setAuthMode(false); $("#auth-error").classList.add("hidden"); showScreen("auth"); }
+function enterAuth() { $("#auth-name").value = ""; $("#auth-error").classList.add("hidden"); showScreen("auth"); }
 $("#open-login").addEventListener("click", enterAuth);
 $("#enter-workspace").addEventListener("click", enterAuth);
 $("#back-to-welcome").addEventListener("click", () => showScreen("welcome"));
 $("#auth-form").addEventListener("submit", async event => {
   event.preventDefault();
   const button = $("#auth-submit"); const error = $("#auth-error");
-  button.disabled = true; button.textContent = state.register ? "Creating your account…" : "Signing in…"; error.classList.add("hidden");
+  const name = matchTeamName($("#auth-name").value);
+  error.classList.add("hidden");
+  if (!name) { error.textContent = "Enter Bill, Aidan, Adriana, or Mr. Faizal."; error.classList.remove("hidden"); return; }
+  button.disabled = true; button.textContent = "Opening your records…";
   try {
-    const payload = { email: $("#auth-email").value.trim(), password: $("#auth-password").value };
-    const result = state.register
-      ? await api("/api/register", { method: "POST", body: JSON.stringify({ ...payload, name: $("#auth-name").value.trim() }) })
-      : await api("/api/login", { method: "POST", body: JSON.stringify(payload) });
-    if (result.needsEmailVerification) {
-      error.textContent = "Your account has been created. Confirm the email from Supabase, then return here to sign in. Pending confirmations count toward the four account limit.";
-      error.classList.remove("hidden");
-      return;
-    }
-    state.user = result.user;
+    state.user = { id: name.toLocaleLowerCase(), name };
     await loadRecords();
     showWorkspace();
   } catch (err) {
-    error.textContent = err.message.includes("Failed to fetch") ? "Could not reach Supabase. Check your internet connection and try again. If it continues, ask the workspace owner to check the Supabase project status." : err.message;
+    state.user = null;
+    error.textContent = err.message.includes("Failed to fetch") ? "Could not reach the records database. Check your internet connection and try again." : err.message;
     error.classList.remove("hidden");
   } finally {
     button.disabled = false;
-    button.innerHTML = state.register ? 'Create private account <span aria-hidden="true">↗</span>' : 'Sign in <span aria-hidden="true">↗</span>';
+    button.innerHTML = 'Continue <span aria-hidden="true">↗</span>';
   }
 });
 
@@ -146,22 +109,22 @@ async function loadRecords() { const result = await api("/api/records"); state.r
 
 function showWorkspace() {
   showScreen("workspace");
-  const name = state.user?.name || state.user?.email || "Team member";
+  const name = state.user?.name || "Team member";
   $("#user-name").textContent = name;
-  $("#user-email").textContent = state.user?.email || "";
+  $("#user-email").textContent = "Name-only access";
   $("#user-avatar").textContent = name.trim().charAt(0).toUpperCase() || "M";
   $("#today-label").textContent = new Intl.DateTimeFormat(undefined, { day: "2-digit", month: "short", year: "numeric" }).format(new Date()).toUpperCase();
   refreshOverview();
   showPage("overview");
 }
 
-$("#sign-out").addEventListener("click", async () => { try { await api("/api/logout", { method: "POST" }); } catch {} state.user = null; state.records = []; state.currentRecord = null; showScreen("welcome"); });
+$("#sign-out").addEventListener("click", () => { state.user = null; state.records = []; state.currentRecord = null; showScreen("welcome"); });
 
 function showPage(page) {
   state.page = page;
   ["overview", "history", "upload", "table"].forEach(item => $(`#${item}-page`).classList.toggle("hidden", item !== page));
   $$(".side-link").forEach(link => link.classList.toggle("active", link.dataset.page === page));
-  const titles = { overview: ["YOUR TRAINING OVERVIEW", "Good to see you."], history: ["YOUR PRIVATE LIBRARY", "Saved tables."], upload: ["ADD A NEW TRAINING RECORD", "New table."], table: ["COURSE EXPIRY DETAILS", "Expiry overview."] };
+  const titles = { overview: ["YOUR TRAINING OVERVIEW", "Good to see you."], history: ["YOUR TRAINING LIBRARY", "Saved tables."], upload: ["ADD A NEW TRAINING RECORD", "New table."], table: ["COURSE EXPIRY DETAILS", "Expiry overview."] };
   $("#page-kicker").textContent = titles[page][0];
   $("#page-title").textContent = page === "overview" ? `Good to see you, ${(state.user?.name || "").split(" ")[0] || ""}.`.replace(/, \./, ".") : titles[page][1];
   $("#header-upload").classList.toggle("hidden", page === "upload");
@@ -228,7 +191,7 @@ function renderHistory() {
   $$('[data-delete]', list).forEach(button => button.addEventListener("click", async () => {
     const record = state.records.find(item => item.id === button.dataset.delete);
     if (!record || !window.confirm(`Delete “${record.title}” from your saved tables?`)) return;
-    try { await api(`/api/records/${encodeURIComponent(record.id)}`, { method: "DELETE" }); state.records = state.records.filter(item => item.id !== record.id); renderHistory(); refreshOverview(); notify("Table deleted from your private history."); }
+    try { await api(`/api/records/${encodeURIComponent(record.id)}`, { method: "DELETE" }); state.records = state.records.filter(item => item.id !== record.id); renderHistory(); refreshOverview(); notify("Table deleted from your history."); }
     catch (error) { notify(error.message); }
   }));
 }
@@ -486,9 +449,4 @@ function notify(message) {
   const toast = $("#toast"); toast.textContent = message; toast.classList.remove("hidden"); clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 4500);
 }
 
-async function initialize() {
-  try { const result = await api("/api/session"); if (result.user) { state.user = result.user; await loadRecords(); showWorkspace(); } }
-  catch { /* The welcome and setup instructions remain available while the server is offline. */ }
-}
-initialize();
 
